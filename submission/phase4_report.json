@@ -1,0 +1,27 @@
+{
+  "phase": "4",
+  "chat_url": "https://chat-338236534079.us-central1.run.app",
+  "ui_url": "https://storage.googleapis.com/eurecomgpt-511420-eurecomgpt/index.html",
+  "before": {
+    "session_id": "grade-670160",
+    "chat_replies": 3,
+    "instance": "235f1228",
+    "store": "memory",
+    "history_status": 200,
+    "message_count": 6
+  },
+  "sample": {
+    "question": "love and death",
+    "reply": " caise, love,\nThe go bloody; prear here not it servand begain,\nShe we stir. Tyre",
+    "retrieved": [
+      45,
+      26,
+      33
+    ]
+  },
+  "after": {
+    "instance": "3aa869a7",
+    "history_status": 404,
+    "message_count": 0
+  }
+}
