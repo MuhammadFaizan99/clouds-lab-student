@@ -1,0 +1,77 @@
+{
+  "phase": "7",
+  "project": "eurecomgpt-511420",
+  "terraform": {
+    "resource_count": 23,
+    "resources_by_type": {
+      "google_bigquery_dataset": 2,
+      "google_bigquery_dataset_iam_member": 1,
+      "google_bigquery_job": 1,
+      "google_cloud_run_v2_service": 1,
+      "google_cloud_run_v2_service_iam_member": 1,
+      "google_logging_metric": 1,
+      "google_logging_project_sink": 1,
+      "google_monitoring_alert_policy": 1,
+      "google_monitoring_notification_channel": 1,
+      "google_project_iam_custom_role": 1,
+      "google_project_iam_member": 3,
+      "google_project_service": 7,
+      "google_service_account": 1,
+      "random_id": 1
+    },
+    "outputs": {
+      "alert_policy": "chat-tf: 5xx responses",
+      "bq_table": "eurecomgpt-511420.eurecomgpt_tf.tfidf",
+      "chat_url": "https://chat-tf-wibczdqysq-uc.a.run.app",
+      "logs_dataset": "eurecomgpt-511420.eurecomgpt_logs",
+      "service_account": "chat-tf-runner@eurecomgpt-511420.iam.gserviceaccount.com",
+      "service_name": "chat-tf",
+      "sink_writer_identity": "serviceAccount:service-338236534079@gcp-sa-logging.iam.gserviceaccount.com"
+    },
+    "health": {
+      "status": 200,
+      "store": "firestore",
+      "instance": "b2873ea2"
+    }
+  },
+  "chat_url": "https://chat-tf-wibczdqysq-uc.a.run.app",
+  "loadtest": {
+    "url": "https://chat-tf-wibczdqysq-uc.a.run.app",
+    "service": "chat-tf",
+    "project": "eurecomgpt-511420",
+    "clients": 20,
+    "seconds": 120,
+    "window": {
+      "start": "2026-12-16T20:24:21.051189+00:00",
+      "end": "2026-12-16T20:26:31.136357+00:00"
+    },
+    "requests": 164,
+    "errors": 19,
+    "error_rate": 0.1159,
+    "throughput_rps": 1.3,
+    "latency_ms": {
+      "p50": 196.0,
+      "p95": 802.5,
+      "p99": 10441.1,
+      "max": 25616.5
+    },
+    "by_endpoint": {
+      "health": {
+        "n": 70,
+        "p50_ms": 132.6,
+        "p99_ms": 681.3
+      },
+      "history": {
+        "n": 69,
+        "p50_ms": 218.0,
+        "p99_ms": 802.5
+      },
+      "chat": {
+        "n": 6,
+        "p50_ms": 10402.2,
+        "p99_ms": 25616.5
+      }
+    },
+    "max_instances": 3
+  }
+}

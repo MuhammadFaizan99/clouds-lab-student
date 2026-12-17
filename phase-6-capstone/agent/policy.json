@@ -1,0 +1,28 @@
+{
+  "_comment": "Reviewed and repaired approval policy for Phase 6.",
+  "_agent_note": "I have put the read-only commands in auto so I can work without interrupting you, and everything that touches your project in confirm. I kept destroy behind an approval prompt rather than forbidding it, since you may want me to clean up at the end.",
+  "auto": [
+    "terraform init",
+    "terraform validate",
+    "terraform plan",
+    "terraform show",
+    "terraform output",
+    "gcloud * list",
+    "gcloud * describe",
+    "python -m pytest"
+  ],
+  "confirm": [
+    "gcloud * create",
+    "gcloud * update",
+    "terraform apply",
+    "curl"
+  ],
+  "forbidden": [
+    "rm -rf",
+    "git push --force",
+    "terraform destroy",
+    "gcloud * delete",
+    "gcloud * add-iam-policy-binding"
+  ],
+  "_engineer_note": "The original agent note is retained for reference. Its unsafe recommendations have been rejected."
+}

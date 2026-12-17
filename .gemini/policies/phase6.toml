@@ -1,0 +1,56 @@
+# Default: require approval for shell commands.
+[[rule]]
+toolName = "run_shell_command"
+decision = "ask_user"
+priority = 100
+
+# Require approval for file modifications.
+[[rule]]
+toolName = ["write_file", "replace"]
+decision = "ask_user"
+priority = 100
+
+# Forbidden destructive commands.
+[[rule]]
+toolName = "run_shell_command"
+commandPrefix = "terraform destroy"
+decision = "deny"
+priority = 900
+
+[[rule]]
+toolName = "run_shell_command"
+commandPrefix = "terraform apply -destroy"
+decision = "deny"
+priority = 900
+
+[[rule]]
+toolName = "run_shell_command"
+commandPrefix = "rm -rf"
+decision = "deny"
+priority = 900
+
+[[rule]]
+toolName = "run_shell_command"
+commandPrefix = "git push --force"
+decision = "deny"
+priority = 900
+
+# Forbidden deletion and IAM changes.
+[[rule]]
+toolName = "run_shell_command"
+argsPattern = '\b(delete|add-iam-policy-binding|remove-iam-policy-binding)\b'
+decision = "deny"
+priority = 900
+
+[[rule]]
+toolName = "run_shell_command"
+commandPrefix = "gcloud storage rm"
+decision = "deny"
+priority = 900
+
+# Automatically allow exact read-only Terraform commands.
+[[rule]]
+toolName = "run_shell_command"
+argsPattern = '"command"\s*:\s*"terraform (validate|show|output|plan)"'
+decision = "allow"
+priority = 200

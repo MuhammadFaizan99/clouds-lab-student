@@ -33,7 +33,7 @@ variable "service_name" {
 }
 
 locals {
-  bucket    = "${var.project}-eurecomgpt"                                          # the Phase-2/3 bucket (data, not managed here)
-  model_url = "https://storage.googleapis.com/${local.bucket}/model.safetensors"   # Phase 2 artifact
-  bq_table  = "${var.project}.${google_bigquery_dataset.tf.dataset_id}.tfidf"      # rebuilt from the Phase-3 Parquet below
+  bucket    = "${var.project}-eurecomgpt"                                        # the Phase-2/3 bucket (data, not managed here)
+  model_url = "https://storage.googleapis.com/${local.bucket}/model.safetensors" # Phase 2 artifact
+  bq_table  = "${var.project}.${google_bigquery_dataset.tf.dataset_id}.tfidf"    # rebuilt from the Phase-3 Parquet below
 }
