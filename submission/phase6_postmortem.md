@@ -27,7 +27,7 @@ Numbers only.
 | Load test: p50 latency, ms (`loadtest.latency_ms.p50`) | <!--answer:load_p50_ms-->196.0<!--/answer--> |
 | Load test: p99 latency, ms (`loadtest.latency_ms.p99`) | <!--answer:load_p99_ms-->10441.1<!--/answer--> |
 | Peak Cloud Run instances during the test (`loadtest.max_instances`) | <!--answer:load_max_instances-->3<!--/answer--> |
-| Resources left in state after destroy (`destroyed.resources_remaining`) | <!--answer:tf_remaining-->TODO<!--/answer--> |
+| Resources left in state after destroy (`destroyed.resources_remaining`) | <!--answer:tf_remaining-->0<!--/answer--> |
 
 ---
 
@@ -43,11 +43,9 @@ service identity, IAM bindings, BigQuery datasets, Parquet loading,
 Cloud Run, monitoring, alerting and log export. It deliberately
 excluded the existing artifacts bucket, model weights, TF-IDF
 Parquet file, Firestore database and container image because these
-are durable inputs from previous phases. After destruction, these
-inputs and the shared enabled APIs should remain. This separation
+are durable inputs from previous phases. After destruction, I verified that all four durable inputs remained. Shared APIs were configured not to be disabled. This separation
 allows the serving infrastructure to be rebuilt without losing
-existing data or disrupting previous phases. I will verify this
-after the teardown.
+existing data or disrupting previous phases. The final Terraform state was empty, the service returned HTTP 404, and the original BigQuery dataset remained intact.
 <!--/answer-->
 
 **Something broke.** Every capstone hits at least one apply or destroy error — a missing API, a
@@ -56,6 +54,13 @@ what the error said, how you diagnosed it, and what the fix was. (~70 words)
 
 <!--answer:what_broke-->
 The initial Terraform apply created 18 of 23 resources but failed with HTTP 403: Policy update access denied for three project IAM bindings. Cloud Run creation also failed because artifactregistry.repositories.downloadArtifacts was missing. I inspected the errors and Terraform state, granted repository-scoped Artifact Registry Reader access, and verified image access after IAM propagation. I generated a fresh plan, temporarily granted projectIamAdmin, completed the five remaining resources, and immediately revoked the elevated role.
+
+During teardown, Terraform failed to refresh the logging metric
+and sink because of an IPv6 connectivity error. Disabling IPv6
+did not resolve it. I manually deleted those two resources using
+gcloud, verified both returned NOT_FOUND, reconciled their state
+entries, and destroyed the remaining 21 resources using Terraform.
+The final state contained zero resources.
 <!--/answer-->
 
 ---

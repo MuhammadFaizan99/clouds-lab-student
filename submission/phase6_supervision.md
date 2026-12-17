@@ -28,6 +28,11 @@ deliberately withheld — and why that one. (~50 words)
 I created agent-operator@eurecomgpt-511420.iam.gserviceaccount.com with serviceUsageAdmin, serviceAccountAdmin, serviceAccountUser, roleAdmin, run.admin, bigquery.admin, monitoring.editor, logging.configWriter, logging.admin and storage.objectViewer. I deliberately withheld projectIamAdmin to prevent unauthorized project-level IAM changes. Authentication uses verified service account impersonation without key files.
 
 During planning, I additionally granted roles/storage.bucketViewer on the existing artifacts bucket only, after verifying that storage.buckets.get was missing. ProjectIamAdmin remained withheld.
+
+After teardown, I revoked the additional bucketViewer and
+Artifact Registry Reader permissions and verified that
+projectIamAdmin remained absent. Destruction was performed
+manually using my own identity, without Gemini.
 <!--/answer-->
 
 **Your boundary, in one paragraph.** Which faults you found in the agent's draft policy and
