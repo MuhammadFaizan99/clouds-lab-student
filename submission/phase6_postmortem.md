@@ -38,7 +38,7 @@ Phases 4 and 5, and what did it *not* create (and why not)? After `terraform des
 still exists in your project, and why is that the right split? (~80 words)
 
 <!--answer:iac_scope-->
-Terraform managed 23 resources covering API configuration, service identity, IAM bindings, BigQuery datasets, Parquet loading, Cloud Run, monitoring, alerting and log export. It excluded the existing artifacts bucket, model weights, TF-IDF Parquet file, Firestore database and container image because these are durable inputs from previous phases. An earlier teardown verified that the durable inputs remained, the service returned HTTP 404, and the Terraform state was empty. However, the stack was subsequently deployed again for further testing. The current deployment is managed by Terraform and final teardown is pending. This separation protects existing data while allowing serving infrastructure to be rebuilt.
+Terraform managed 23 resources covering API configuration, service identity, IAM bindings, BigQuery datasets, Parquet loading, Cloud Run, monitoring, alerting and log export. It excluded the existing artifacts bucket, model weights, TF-IDF Parquet file, Firestore database and container image because these are durable inputs from previous phases. After the final destroy, Terraform state contained zero managed resources and the Cloud Run URL returned HTTP 404. The durable inputs remain available, allowing serving infrastructure to be rebuilt without losing data.
 <!--/answer-->
 
 **Something broke.** Every capstone hits at least one apply or destroy error — a missing API, a
@@ -48,7 +48,7 @@ what the error said, how you diagnosed it, and what the fix was. (~70 words)
 <!--answer:what_broke-->
 The initial Terraform apply created 18 of 23 resources but failed with HTTP 403: Policy update access denied for three project IAM bindings. Cloud Run creation also failed because artifactregistry.repositories.downloadArtifacts was missing. I inspected the errors and Terraform state, granted repository-scoped Artifact Registry Reader access, and verified image access after IAM propagation. I generated a fresh plan, temporarily granted projectIamAdmin, completed the five remaining resources, and immediately revoked the elevated role. The privilege window lasted 95 seconds.
 
-During an earlier teardown, Terraform failed to refresh the logging metric and sink because of an IPv6 connectivity error. Disabling IPv6 did not resolve it. I manually deleted those two resources using gcloud, verified both returned NOT_FOUND, reconciled their state entries, and destroyed the remaining resources using Terraform. That teardown succeeded, but the stack was subsequently deployed again for further testing. Final teardown is still pending.
+During the final teardown, Terraform initially failed while accessing the BigQuery dataset IAM policy because Cloud Shell encountered an IPv6 connectivity error. I applied the documented IPv6 sysctl settings and retried `terraform destroy`. The retry successfully destroyed the remaining 10 resources. I then ran the report generator, which confirmed zero managed resources remaining and HTTP 404 from the old Cloud Run URL.
 <!--/answer-->
 
 ---
