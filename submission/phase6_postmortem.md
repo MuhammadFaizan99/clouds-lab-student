@@ -23,9 +23,9 @@ Numbers only.
 | | Value |
 |---|---|
 | Resources Terraform created (`terraform.resource_count`) | <!--answer:tf_resource_count-->23<!--/answer--> |
-| Load test: requests sent (`loadtest.requests`) | <!--answer:load_requests-->164<!--/answer--> |
-| Load test: p50 latency, ms (`loadtest.latency_ms.p50`) | <!--answer:load_p50_ms-->196.0<!--/answer--> |
-| Load test: p99 latency, ms (`loadtest.latency_ms.p99`) | <!--answer:load_p99_ms-->10441.1<!--/answer--> |
+| Load test: requests sent (`loadtest.requests`) | <!--answer:load_requests-->1486<!--/answer--> |
+| Load test: p50 latency, ms (`loadtest.latency_ms.p50`) | <!--answer:load_p50_ms-->190.6<!--/answer--> |
+| Load test: p99 latency, ms (`loadtest.latency_ms.p99`) | <!--answer:load_p99_ms-->25076.0<!--/answer--> |
 | Peak Cloud Run instances during the test (`loadtest.max_instances`) | <!--answer:load_max_instances-->3<!--/answer--> |
 | Resources left in state after destroy (`destroyed.resources_remaining`) | <!--answer:tf_remaining-->0<!--/answer--> |
 
@@ -38,14 +38,7 @@ Phases 4 and 5, and what did it *not* create (and why not)? After `terraform des
 still exists in your project, and why is that the right split? (~80 words)
 
 <!--answer:iac_scope-->
-Terraform managed 23 resources covering API configuration,
-service identity, IAM bindings, BigQuery datasets, Parquet loading,
-Cloud Run, monitoring, alerting and log export. It deliberately
-excluded the existing artifacts bucket, model weights, TF-IDF
-Parquet file, Firestore database and container image because these
-are durable inputs from previous phases. After destruction, I verified that all four durable inputs remained. Shared APIs were configured not to be disabled. This separation
-allows the serving infrastructure to be rebuilt without losing
-existing data or disrupting previous phases. The final Terraform state was empty, the service returned HTTP 404, and the original BigQuery dataset remained intact.
+Terraform managed 23 resources covering API configuration, service identity, IAM bindings, BigQuery datasets, Parquet loading, Cloud Run, monitoring, alerting and log export. It excluded the existing artifacts bucket, model weights, TF-IDF Parquet file, Firestore database and container image because these are durable inputs from previous phases. An earlier teardown verified that the durable inputs remained, the service returned HTTP 404, and the Terraform state was empty. However, the stack was subsequently deployed again for further testing. The current deployment is managed by Terraform and final teardown is pending. This separation protects existing data while allowing serving infrastructure to be rebuilt.
 <!--/answer-->
 
 **Something broke.** Every capstone hits at least one apply or destroy error — a missing API, a
@@ -53,14 +46,9 @@ permission the sink needed, a name already taken, an ordering problem. Describe 
 what the error said, how you diagnosed it, and what the fix was. (~70 words)
 
 <!--answer:what_broke-->
-The initial Terraform apply created 18 of 23 resources but failed with HTTP 403: Policy update access denied for three project IAM bindings. Cloud Run creation also failed because artifactregistry.repositories.downloadArtifacts was missing. I inspected the errors and Terraform state, granted repository-scoped Artifact Registry Reader access, and verified image access after IAM propagation. I generated a fresh plan, temporarily granted projectIamAdmin, completed the five remaining resources, and immediately revoked the elevated role.
+The initial Terraform apply created 18 of 23 resources but failed with HTTP 403: Policy update access denied for three project IAM bindings. Cloud Run creation also failed because artifactregistry.repositories.downloadArtifacts was missing. I inspected the errors and Terraform state, granted repository-scoped Artifact Registry Reader access, and verified image access after IAM propagation. I generated a fresh plan, temporarily granted projectIamAdmin, completed the five remaining resources, and immediately revoked the elevated role. The privilege window lasted 95 seconds.
 
-During teardown, Terraform failed to refresh the logging metric
-and sink because of an IPv6 connectivity error. Disabling IPv6
-did not resolve it. I manually deleted those two resources using
-gcloud, verified both returned NOT_FOUND, reconciled their state
-entries, and destroyed the remaining 21 resources using Terraform.
-The final state contained zero resources.
+During an earlier teardown, Terraform failed to refresh the logging metric and sink because of an IPv6 connectivity error. Disabling IPv6 did not resolve it. I manually deleted those two resources using gcloud, verified both returned NOT_FOUND, reconciled their state entries, and destroyed the remaining resources using Terraform. That teardown succeeded, but the stack was subsequently deployed again for further testing. Final teardown is still pending.
 <!--/answer-->
 
 ---
@@ -72,15 +60,7 @@ instance count it did — which setting in `main.tf` decided that, and what woul
 with Cloud Run's default concurrency of 80? Where does the p99 latency come from? (~90 words)
 
 <!--answer:elasticity_explanation-->
-With 20 concurrent clients, Cloud Run reached the configured
-max_instance_count of 3. The final configuration used concurrency 10.
-With the default concurrency of 80, concurrency-driven scale-out
-would be less likely, although CPU utilization could still trigger
-scaling. Limiting NumPy threads improved p99 from 99806.1 ms to
-10441.1 ms. The final test recorded 164 requests, p50 of 196.0 ms
-and 19 errors (11.59%). Slow model inference, request queuing and
-potential cold starts contribute to tail latency. The required
-throughput and error-rate targets were not met.
+With 20 concurrent clients, Cloud Run reached the configured max_instance_count of 3. The final configuration used request concurrency 5, min_instance_count 0 and max_instance_count 3. With Cloud Run's default concurrency of 80, concurrency-driven scale-out would be less likely, although CPU utilization could still trigger scaling. The final test recorded 1,486 requests, zero errors and throughput of 11.9 requests per second. Overall client-side p50 latency was 190.6 ms, p95 was 8,373.5 ms and p99 was 25,076.0 ms. Chat inference was the slowest endpoint, with client-side p99 latency of 41,642.7 ms. Raw Cloud Monitoring data confirmed three active instances. Slow model inference and request queuing contributed to tail latency.
 <!--/answer-->
 
 **The log sink.** Paste the query you wrote yourself against the request-log table in BigQuery
@@ -90,27 +70,33 @@ throughput and error-rate targets were not met.
 ```sql
 SELECT
   CASE
-    WHEN httpRequest.requestUrl LIKE '%/chat' THEN '/chat'
-    WHEN httpRequest.requestUrl LIKE '%/health' THEN '/health'
-    WHEN httpRequest.requestUrl LIKE '%/sessions/%/messages' THEN '/history'
-    ELSE 'other'
+    WHEN REGEXP_CONTAINS(httpRequest.requestUrl, r"/chat([?]|$)") THEN "/chat"
+    WHEN REGEXP_CONTAINS(httpRequest.requestUrl, r"/health([?]|$)") THEN "/health"
+    WHEN REGEXP_CONTAINS(httpRequest.requestUrl, r"/sessions/.*/messages") THEN "/history"
+    ELSE "other"
   END AS endpoint,
-  COUNT(*) AS requests,
-  ROUND(AVG(httpRequest.latency) * 1000, 2) AS avg_ms,
-  ROUND(APPROX_QUANTILES(httpRequest.latency, 100)[OFFSET(99)] * 1000, 2) AS p99_ms
-FROM `eurecomgpt-511420.eurecomgpt_logs.run_googleapis_com_requests`
-WHERE httpRequest.status = 200
+  COUNT(*) AS total_requests,
+  COUNTIF(httpRequest.status BETWEEN 200 AND 299) AS successful_requests,
+  COUNTIF(httpRequest.status >= 400) AS failed_requests,
+  ROUND(AVG(httpRequest.latency) * 1000, 2) AS avg_latency_ms,
+  ROUND(APPROX_QUANTILES(httpRequest.latency, 100)[OFFSET(99)] * 1000, 2) AS p99_latency_ms
+FROM
+  `eurecomgpt-511420.eurecomgpt_logs.run_googleapis_com_requests`
+WHERE
+  resource.labels.service_name = "chat-tf"
+  AND timestamp >= TIMESTAMP("2026-12-19 12:18:25+00")
+  AND timestamp <= TIMESTAMP("2026-12-19 12:20:31+00")
+  AND httpRequest.requestUrl IS NOT NULL
 GROUP BY endpoint
-ORDER BY avg_ms DESC
+ORDER BY total_requests DESC
 ```
 
 Result:
 ```
-| /chat    |       62 | 138393.26 | 237627.38 |
+| /chat | 74 | 74 | 0 | 12099.32 | 30383.69 |
 ```
 
-The chat endpoint has substantially higher latency than the
-health and history endpoints.
+The chat endpoint has substantially higher latency than the health and history endpoints.
 <!--/answer-->
 
 ---
@@ -123,15 +109,5 @@ download at startup, the single region — fails first, how would you know (whic
 and what is the first change you would make? (~100 words)
 
 <!--answer:scale_1000x-->
-At 1000 times the current traffic, Cloud Run inference capacity
-would likely become the first bottleneck. Each instance has one
-CPU, 1 GiB memory and concurrency 10, with a maximum of three
-instances. Our load test already reached three instances, while
-BigQuery request logs showed substantially higher latency for chat
-than health and history endpoints. I would monitor CPU utilization,
-instance count, p99 latency and HTTP 429 responses, alongside the
-existing 5xx alert. My first change would be to optimize inference,
-particularly repeated computation during token generation. I
-would then evaluate increasing instance limits after reviewing
-capacity, quotas and costs.
+At 1,000 times the current traffic, Cloud Run inference capacity would likely become the first bottleneck. Each instance has one CPU, 1 GiB memory and concurrency 5, with a maximum of three instances. Our load test already reached three instances, while BigQuery request logs showed substantially higher latency for chat than health and history endpoints. I would monitor CPU and memory utilization, instance count, p99 latency and HTTP 429 responses, alongside the existing 5xx alert. My first change would be to optimize inference, particularly repeated computation during token generation. I would then evaluate increasing instance limits after reviewing capacity, quotas and costs.
 <!--/answer-->

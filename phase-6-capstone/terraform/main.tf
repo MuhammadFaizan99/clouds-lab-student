@@ -79,12 +79,13 @@ resource "google_cloud_run_v2_service" "chat" {
       max_instance_count = 3
     }
 
-    max_instance_request_concurrency = 10
+    max_instance_request_concurrency = 5
 
     containers {
       image = var.image
 
       resources {
+        cpu_idle = true
         limits = {
           memory = "1Gi"
           cpu    = "1"
