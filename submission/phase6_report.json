@@ -31,7 +31,7 @@
     "health": {
       "status": 200,
       "store": "firestore",
-      "instance": "b2873ea2"
+      "instance": "7a79ad9a"
     }
   },
   "chat_url": "https://chat-tf-wibczdqysq-uc.a.run.app",
@@ -42,34 +42,34 @@
     "clients": 20,
     "seconds": 120,
     "window": {
-      "start": "2026-12-19T12:18:25.176106+00:00",
-      "end": "2026-12-19T12:20:30.186557+00:00"
+      "start": "2026-12-20T11:58:03.585704+00:00",
+      "end": "2026-12-20T12:00:08.596094+00:00"
     },
-    "requests": 1486,
-    "errors": 0,
-    "error_rate": 0.0,
-    "throughput_rps": 11.9,
+    "requests": 2263,
+    "errors": 5,
+    "error_rate": 0.0022,
+    "throughput_rps": 18.1,
     "latency_ms": {
-      "p50": 190.6,
-      "p95": 8373.5,
-      "p99": 25076.0,
-      "max": 42193.7
+      "p50": 162.9,
+      "p95": 5834.0,
+      "p99": 10523.2,
+      "max": 15617.1
     },
     "by_endpoint": {
       "health": {
-        "n": 706,
-        "p50_ms": 133.2,
-        "p99_ms": 13049.2
+        "n": 1077,
+        "p50_ms": 131.5,
+        "p99_ms": 7106.5
       },
       "history": {
-        "n": 706,
-        "p50_ms": 213.4,
-        "p99_ms": 9084.0
+        "n": 1078,
+        "p50_ms": 174.4,
+        "p99_ms": 8673.8
       },
       "chat": {
-        "n": 74,
-        "p50_ms": 11047.8,
-        "p99_ms": 41642.7
+        "n": 103,
+        "p50_ms": 6073.0,
+        "p99_ms": 14906.8
       }
     },
     "max_instances": 3
