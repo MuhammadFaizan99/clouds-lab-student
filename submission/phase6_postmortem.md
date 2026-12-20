@@ -27,7 +27,7 @@ Numbers only.
 | Load test: p50 latency, ms (`loadtest.latency_ms.p50`) | <!--answer:load_p50_ms-->162.9<!--/answer--> |
 | Load test: p99 latency, ms (`loadtest.latency_ms.p99`) | <!--answer:load_p99_ms-->10523.2<!--/answer--> |
 | Peak Cloud Run instances during the test (`loadtest.max_instances`) | <!--answer:load_max_instances-->3<!--/answer--> |
-| Resources left in state after destroy (`destroyed.resources_remaining`) | <!--answer:tf_remaining-->TODO<!--/answer--> |
+| Resources left in state after destroy (`destroyed.resources_remaining`) | <!--answer:tf_remaining-->0<!--/answer--> |
 
 ---
 
@@ -38,7 +38,7 @@ Phases 4 and 5, and what did it *not* create (and why not)? After `terraform des
 still exists in your project, and why is that the right split? (~80 words)
 
 <!--answer:iac_scope-->
-Terraform managed 23 resources covering API configuration, service identity, IAM bindings, BigQuery datasets, Parquet loading, Cloud Run, monitoring, alerting and log export. It excluded the existing artifacts bucket, model weights, TF-IDF Parquet file, Firestore database and container image because these are durable inputs from previous phases. The earlier destroy left zero managed resources and the Cloud Run URL returned HTTP 404. We subsequently recreated the serving infrastructure to run the corrected load test. The durable inputs remain available, allowing serving infrastructure to be rebuilt without losing data.
+Terraform managed 23 resources covering API configuration, service identity, IAM bindings, BigQuery datasets, Parquet loading, Cloud Run, monitoring, alerting and log export. It excluded the existing artifacts bucket, model weights, TF-IDF Parquet file, Firestore database and container image because these are durable inputs from previous phases. After the final destroy, Terraform state contained zero managed resources and the Cloud Run URL returned HTTP 404, as confirmed by the final report. The durable inputs remain available, allowing serving infrastructure to be rebuilt without losing data.
 <!--/answer-->
 
 **Something broke.** Every capstone hits at least one apply or destroy error — a missing API, a
@@ -50,7 +50,7 @@ The initial Terraform apply created 18 of 23 resources but failed with HTTP 403:
 
 The original load-test script also caused a thundering-herd failure. All clients started together, saturating the request queue. Platform logs showed 429 responses when initial /chat requests failed to create sessions, followed by 404 errors on subsequent session reads. I correctly diagnosed the issue from the logs rather than blaming the inference code. Professor Raja confirmed the script was responsible and supplied a corrected version with warm-up, gradual client ramping and initial-session retries.
 
-During an earlier teardown, Terraform initially failed while retrieving the BigQuery dataset IAM policy because Cloud Shell encountered an IPv6 connectivity error. I applied the documented IPv6 sysctl settings and retried `terraform destroy`, which successfully destroyed the remaining 10 resources. I later recreated all 23 resources to rerun Task 5 using Professor Raja's corrected load-test script. The final teardown is still pending.
+During the final teardown, Terraform initially failed to delete the logging metric and Cloud Run public IAM binding because of IPv6 connectivity errors in Cloud Shell. I disabled IPv6 using the documented sysctl settings and retried terraform destroy. The retry successfully destroyed the remaining 14 resources. The final report confirmed zero managed resources and HTTP 404 from the old Cloud Run URL.
 <!--/answer-->
 
 ---
@@ -62,7 +62,7 @@ instance count it did — which setting in `main.tf` decided that, and what woul
 with Cloud Run's default concurrency of 80? Where does the p99 latency come from? (~90 words)
 
 <!--answer:elasticity_explanation-->
-With 20 clients, request concurrency 5 and max_instance_count 3, Cloud Run scaled to its configured maximum of 3 instances. The original load-test script launched all clients together, creating a thundering-herd failure. The resulting 429 responses showed that the scale-out cap had been reached. Clients whose initial /chat session-creation request failed then received 404 responses on subsequent session reads. Professor Raja confirmed that the provided script caused this problem. His corrected version adds a warm-up, gradual client ramp and retries for initial session creation. The corrected test recorded 2,263 requests, 5 errors (0.22%) and throughput of 18.1 requests per second. Client-side p50 was 162.9 ms, p95 was 5,834.0 ms and p99 was 10,523.2 ms. Cloud Monitoring confirmed 3 peak instances. With default concurrency 80, concurrency-driven scaling would be less likely, although CPU could still trigger scaling.
+With 20 clients, concurrency 5 and max_instance_count 3, Cloud Run scaled to its configured cap of three instances. The original script started all clients together; 429 responses showed queue saturation at the scale-out cap, and failed initial /chat calls led to 404s on subsequent session reads. Professor Raja's fix added warm-up, gradual client ramping and retries for initial session creation. The corrected test recorded 2,263 requests, 5 errors (0.22%), 18.1 RPS, p50 162.9 ms, p95 5,834.0 ms and p99 10,523.2 ms. BigQuery showed /chat p99 at 11,475.08 ms, versus 158.06 ms for /sessions and 60.62 ms for /health, identifying inference as the main source of tail latency. With concurrency 80, concurrency-driven scale-out would be less likely, though CPU may still trigger scaling.
 <!--/answer-->
 
 **The log sink.** Paste the query you wrote yourself against the request-log table in BigQuery
